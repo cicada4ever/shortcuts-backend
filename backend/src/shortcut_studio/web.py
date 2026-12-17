@@ -19,11 +19,8 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Shortcuts", lifespan=lifespan)
 # Mount at /mcp and set the inner route to "/" so the public endpoint is /mcp.
-app.mount("/mcp", mcp.streamable_http_app(
-    stateless_http=True,
-    json_response=True,
-    streamable_http_path="/"
-))
+# Transport settings are configured on FastMCP(...) for SDK 1.x.
+app.mount("/mcp", mcp.streamable_http_app())
 
 class WorkerEnvironmentMiddleware:
     """Expose the request-scoped Cloudflare env binding to MCP tool calls."""
