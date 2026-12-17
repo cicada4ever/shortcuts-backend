@@ -1,25 +1,40 @@
 from __future__ import annotations
+import base64
 import os
 import secrets
 from pathlib import Path
 from .compiler import compile_workflow, serialize_workflow
+from .runtime import get_worker_env, get_kv_namespace
 
 OUTPUT_DIR = Path(os.getenv("SHORTCUT_OUTPUT_DIR", "generated")).resolve()
-PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "").rstrip("/")
+
+def _setting(name: str, default: str = "") -> str:
+    env = get_worker_env()
+    if env is not None:
+        value = getattr(env, name, None)
+        if value is not None:
+            return str(value).rstrip("/") if name == "PUBLIC_BASE_URL" else str(value)
+    value = os.getenv(name, default)
+    return value.rstrip("/") if name == "PUBLIC_BASE_URL" else value
 
 async def create_shortcut(name: str, actions: list[dict], minimum_os: str = "17.0") -> dict:
-    """Create an unsigned .shortcut payload for the user to sign on-device.
-
-    No external signing service is contacted and no workflow bytes leave this
-    process. The resulting binary plist is an unsigned workflow payload; it is
-    not an AEA1-signed import file until the user signs it on their iPhone.
-    """
+    """Create an unsigned .shortcut payload; signing is always performed locally by the user."""
     workflow = compile_workflow(name, actions, minimum_os)
     unsigned = serialize_workflow(workflow)
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     token = secrets.token_urlsafe(18)
     filename = f"{token}.shortcut"
-    (OUTPUT_DIR / filename).write_bytes(unsigned)
+
+    kv = get_kv_namespace()
+    if kv is not None:
+        # Store base64 text to keep the KV value portable across Python/JS FFI.
+        await kv.put(filename, base64.b64encode(unsigned).decode("ascii"))
+    elif _setting("SHORTCUTS_STORAGE", "filesystem") == "kv":
+        raise RuntimeError("Cloudflare KV binding SHORTCUTS_FILES is missing.")
+    else:
+        OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+        (OUTPUT_DIR / filename).write_bytes(unsigned)
+
+    public_base_url = _setting("PUBLIC_BASE_URL")
     result = {
         "status": "unsigned_file_created",
         "name": name,
@@ -30,9 +45,9 @@ async def create_shortcut(name: str, actions: list[dict], minimum_os: str = "17.
         "privacy": "workflow bytes are not sent to a third-party signing service",
         "catalog_note": "Only actions in the local evidence-gated catalog are accepted."
     }
-    if PUBLIC_BASE_URL:
-        result["download_url"] = f"{PUBLIC_BASE_URL}/downloads/{filename}"
+    if public_base_url:
+        result["download_url"] = f"{public_base_url}/downloads/{filename}"
     else:
         result["download_url"] = None
-        result["download_note"] = "Set PUBLIC_BASE_URL after deploying the HTTPS download endpoint."
+        result["download_note"] = "Set the PUBLIC_BASE_URL Worker variable to the deployed HTTPS origin."
     return result
