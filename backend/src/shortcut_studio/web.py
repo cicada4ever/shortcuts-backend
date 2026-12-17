@@ -1,5 +1,6 @@
 from __future__ import annotations
 import base64
+import contextlib
 import os
 from pathlib import Path
 from fastapi import FastAPI, HTTPException
@@ -8,8 +9,21 @@ from .runtime import get_kv_namespace, set_worker_env, reset_worker_env
 from .server import mcp
 
 OUTPUT_DIR = Path(os.getenv("SHORTCUT_OUTPUT_DIR", "generated")).resolve()
-app = FastAPI(title="Shortcuts")
-app.mount("/mcp", mcp.streamable_http_app())
+
+@contextlib.asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Mounted MCP sub-app lifespans are not run by Starlette. The parent app
+    # must explicitly start the MCP session manager.
+    async with mcp.session_manager.run():
+        yield
+
+app = FastAPI(title="Shortcuts", lifespan=lifespan)
+# Mount at /mcp and set the inner route to "/" so the public endpoint is /mcp.
+app.mount("/mcp", mcp.streamable_http_app(
+    stateless_http=True,
+    json_response=True,
+    streamable_http_path="/"
+))
 
 class WorkerEnvironmentMiddleware:
     """Expose the request-scoped Cloudflare env binding to MCP tool calls."""
