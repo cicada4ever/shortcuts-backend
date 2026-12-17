@@ -4,15 +4,20 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "shortcut-studio"
-version = "0.2.0"
-description = "MCP service that compiles and signs Apple Shortcuts workflows"
-requires-python = ">=3.11"
+version = "0.3.0"
+description = "MCP service that compiles unsigned Apple Shortcuts workflows"
+requires-python = ">=3.13"
 dependencies = [
   "mcp>=1.2.0",
   "fastapi>=0.110",
-  "uvicorn[standard]>=0.27",
   "httpx>=0.27",
   "python-multipart>=0.0.9"
+]
+
+[dependency-groups]
+dev = [
+  "workers-py",
+  "workers-runtime-sdk"
 ]
 
 [tool.setuptools.packages.find]
