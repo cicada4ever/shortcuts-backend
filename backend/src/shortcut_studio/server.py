@@ -5,9 +5,7 @@ from .registry import search_actions as find_actions, inspect_action as get_acti
 from .compiler import WorkflowError
 from .service import create_shortcut
 
-# Stateless HTTP is appropriate for serverless Workers: no session state is
-# expected to survive between separate Worker invocations.
-mcp = FastMCP("Shortcuts", stateless_http=True, json_response=True)
+mcp = FastMCP("Shortcuts")
 
 @mcp.tool()
 def search_shortcuts_actions(query: str = "", platform: str = "iOS", category: str = "", limit: int = 25, offset: int = 0) -> str:
