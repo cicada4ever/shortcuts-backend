@@ -1,0 +1,16 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "shortcuts-backend",
+  "main": "src/worker.py",
+  "compatibility_date": "2026-12-17",
+  "compatibility_flags": ["python_workers"],
+  "vars": {
+    "SHORTCUTS_STORAGE": "kv"
+  },
+  "kv_namespaces": [
+    {
+      "binding": "SHORTCUTS_FILES",
+      "id": "REPLACE_WITH_KV_NAMESPACE_ID"
+    }
+  ]
+}
