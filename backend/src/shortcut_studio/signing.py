@@ -6,7 +6,8 @@ import hashlib
 import json
 import re
 
-from js import AbortSignal, Uint8Array, fetch
+from js import AbortSignal, Object, Uint8Array, fetch
+from pyodide.ffi import to_js
 
 SIGNER_URL = "https://sign.shortcuty.app/api/v1/sign?response=json"
 SIGNER_COMPATIBILITY_URL = "https://sign.shortcuty.app/api/v1/sign?response=json&compatibility=true"
@@ -45,8 +46,9 @@ async def _post_unsigned(unsigned_bytes: bytes, filename: str, compatibility: bo
         payload[index] = value
 
     url = SIGNER_COMPATIBILITY_URL if compatibility else SIGNER_URL
-    return await fetch(
-        url,
+    # Python dicts are PyProxy objects, not native JavaScript RequestInit
+    # objects. Convert recursively to plain JS objects before calling fetch.
+    request_init = to_js(
         {
             "method": "POST",
             "body": payload,
@@ -57,7 +59,9 @@ async def _post_unsigned(unsigned_bytes: bytes, filename: str, compatibility: bo
             },
             "signal": AbortSignal.timeout(SIGNING_TIMEOUT_MS),
         },
+        dict_converter=Object.fromEntries,
     )
+    return await fetch(url, request_init)
 
 
 async def sign_workflow(unsigned_bytes: bytes, filename: str) -> tuple[bytes, dict]:
