@@ -3,6 +3,7 @@ import json
 from .registry import search_actions as find_actions, inspect_action as get_action
 from .compiler import WorkflowError
 from .service import create_shortcut
+from .signing import SigningError
 
 SERVER_INFO = {"name": "Shortcuts", "version": "0.4.0"}
 DEFAULT_PROTOCOL = "2025-03-26"
@@ -85,8 +86,18 @@ async def call_tool(name: str, args: dict) -> str:
                 raise WorkflowError("actions_json must decode to a JSON array.")
             result = await create_shortcut(args["name"], actions, args.get("minimum_os") or "17.0")
             return json.dumps(result, ensure_ascii=False, indent=2)
+        except SigningError as exc:
+            return json.dumps({
+                "status": "error",
+                "stage": "signing",
+                "message": str(exc),
+            }, ensure_ascii=False, indent=2)
         except (ValueError, KeyError, json.JSONDecodeError) as exc:
-            return json.dumps({"status": "error", "message": str(exc)}, ensure_ascii=False, indent=2)
+            return json.dumps({
+                "status": "error",
+                "stage": "validation",
+                "message": str(exc),
+            }, ensure_ascii=False, indent=2)
     raise KeyError(name)
 
 async def handle_rpc(msg: dict):
