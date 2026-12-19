@@ -6,41 +6,39 @@ Cloudflare Python Worker hosting a FastAPI application and a stateless MCP serve
 
 - `search_shortcuts_actions(query, platform, category, limit, offset)` — paginated action search.
 - `inspect_shortcuts_action(identifier)` — inspect action metadata and schema confidence.
-- `generate_apple_shortcut(name, actions_json, minimum_os)` — emits an **unsigned `.shortcut` workflow payload**. It does not call a remote signer.
+- `generate_apple_shortcut(name, actions_json, minimum_os)` — compiles an Apple workflow, sends the unsigned plist to Shortcuty's signing API, stores the resulting AEA1-signed `.shortcut` in Cloudflare KV, and returns a download URL.
 
 ## Cloudflare deployment
 
 The Cloudflare Worker project root is this `backend/` directory.
 
 1. Create a Workers KV namespace named `SHORTCUTS_FILES`.
-2. Copy its namespace ID.
-3. Replace `REPLACE_WITH_KV_NAMESPACE_ID` in `wrangler.jsonc` with that ID.
-4. In Cloudflare Workers Builds, select this repository and set the root directory to `backend`.
-5. Use build command `uv sync --group dev`.
-6. Use deploy command `uv run pywrangler deploy`.
-7. Add a Worker variable named `PUBLIC_BASE_URL` with the deployed HTTPS origin, for example `https://your-worker-name.your-subdomain.workers.dev`.
+2. Set its namespace ID in `wrangler.jsonc`.
+3. Connect this repository to the existing Worker with root directory `/backend`.
+4. Build command: `uv sync --group dev`.
+5. Deploy command: `uv run pywrangler deploy`.
+6. Set `PUBLIC_BASE_URL` to the deployed HTTPS origin.
 
-The Wrangler config binds the KV namespace as `SHORTCUTS_FILES`. The Worker uses that binding for both generated-file writes and downloads. It does not depend on the Worker local filesystem, which is ephemeral.
-
-For local development, install the dev group and run `uv run pywrangler dev`. Set up a local KV namespace binding in Wrangler before testing file generation.
+The Worker is configured to store generated files in KV under the `SHORTCUTS_FILES` binding. Download links expire after seven days.
 
 ## Endpoints
 
 - `GET /` — service information.
 - `GET /health` — health check.
 - `POST /mcp` — MCP Streamable HTTP endpoint.
-- `GET /downloads/{filename}` — retrieves the generated shortcut.
+- `GET /downloads/{filename}` — retrieves the generated signed shortcut.
 
-## User-side signing
+## Signing and privacy
 
-The generator stores an unsigned binary-plist workflow. It does not create an AEA1-signed import file and does not contact Shortcuty or another remote signing provider. The user must sign/import the file locally on their iPhone using their chosen signing workflow.
+Signing happens in the cloud. The Worker sends the unsigned workflow file to Shortcuty's public signing API and validates that the returned file starts with the AEA1 signed-container marker before storing it. No Apple Developer account or Mac is required for this signing flow.
+
+The signing service's `anyone` mode is not a personal Apple Developer identity signature. Shortcut contents are sent to the third-party signing provider; do not include passwords, API keys, private tokens, or sensitive personal information. Signing does not prove that every action is supported by the user's iOS version; generated shortcuts still need testing on the target device.
 
 ## Limitations
 
 - Full variable-token serialization and structured If/Repeat/Menu control flow are not implemented.
 - Every action parameter schema must be verified against a real exported shortcut or trusted device-derived metadata.
-- Generated files must be signed/imported and tested on a physical iOS/iPadOS device.
 - The action catalog is a reverse-engineered snapshot of 436 identifiers, not Apple's official live catalog. App Intents are dynamic and require target-device discovery.
-- This project has not yet been validated on a live Cloudflare deployment.
+- Cloud signing and file retrieval must be verified against a live deployment.
 
 Run unit tests with `python -m unittest discover -s tests -v` in this directory.
