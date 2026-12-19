@@ -6,7 +6,8 @@ from .service import create_shortcut
 from .signing import SigningError
 
 SERVER_INFO = {"name": "Shortcuts", "version": "0.4.0"}
-DEFAULT_PROTOCOL = "2025-03-26"
+SUPPORTED_PROTOCOLS = ["2026-07-28", "2025-11-25", "2025-03-26"]
+DEFAULT_PROTOCOL = "2025-11-25"
 
 TOOLS = [
     {
@@ -107,6 +108,17 @@ async def handle_rpc(msg: dict):
         return None
     def ok(result): return {"jsonrpc": "2.0", "id": mid, "result": result}
     def err(code, text): return {"jsonrpc": "2.0", "id": mid, "error": {"code": code, "message": text}}
+    if method == "server/discover":
+        return ok({
+            "resultType": "complete",
+            "supportedVersions": SUPPORTED_PROTOCOLS,
+            "_meta": {
+                "io.modelcontextprotocol/serverInfo": SERVER_INFO,
+            },
+            "capabilities": {
+                "tools": {"listChanged": False},
+            },
+        })
     if method == "initialize":
         return ok({"protocolVersion": params.get("protocolVersion") or DEFAULT_PROTOCOL,
                    "capabilities": {"tools": {"listChanged": False}}, "serverInfo": SERVER_INFO})
