@@ -1,26 +1,31 @@
 from __future__ import annotations
 import base64
-import contextlib
 import os
 from pathlib import Path
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 from .runtime import get_kv_namespace, set_worker_env, reset_worker_env
-from .server import mcp
+from .server import handle_rpc
 
 OUTPUT_DIR = Path(os.getenv("SHORTCUT_OUTPUT_DIR", "generated")).resolve()
 
-@contextlib.asynccontextmanager
-async def lifespan(app: FastAPI):
-    # Mounted MCP sub-app lifespans are not run by Starlette. The parent app
-    # must explicitly start the MCP session manager.
-    async with mcp.session_manager.run():
-        yield
+app = FastAPI(title="Shortcuts")
 
-app = FastAPI(title="Shortcuts", lifespan=lifespan)
-# Mount at /mcp and set the inner route to "/" so the public endpoint is /mcp.
-# Transport settings are configured on FastMCP(...) for SDK 1.x.
-app.mount("/mcp", mcp.streamable_http_app())
+@app.api_route("/mcp", methods=["POST", "GET", "DELETE"])
+@app.api_route("/mcp/", methods=["POST", "GET", "DELETE"])
+async def mcp_endpoint(request: Request):
+    if request.method != "POST":
+        return Response(status_code=405, headers={"Allow": "POST"})
+    try:
+        body = await request.json()
+    except Exception:
+        return JSONResponse({"jsonrpc": "2.0", "id": None,
+                             "error": {"code": -32700, "message": "Parse error"}}, status_code=400)
+    if isinstance(body, list):
+        replies = [r for r in [await handle_rpc(m) for m in body if isinstance(m, dict)] if r]
+        return JSONResponse(replies) if replies else Response(status_code=202)
+    reply = await handle_rpc(body) if isinstance(body, dict) else None
+    return JSONResponse(reply) if reply else Response(status_code=202)
 
 class WorkerEnvironmentMiddleware:
     """Expose the request-scoped Cloudflare env binding to MCP tool calls."""
