@@ -56,6 +56,7 @@ async def _post_unsigned(unsigned_bytes: bytes, filename: str, compatibility: bo
                 "Accept": "application/json",
                 "Content-Type": "application/octet-stream",
                 "X-Filename": _safe_filename(filename),
+                "User-Agent": "ShortcutForge/1.0.0 (+https://github.com/kipergrof/ShortcutForge)",
             },
             "signal": AbortSignal.timeout(SIGNING_TIMEOUT_MS),
         },
@@ -86,9 +87,17 @@ async def sign_workflow(unsigned_bytes: bytes, filename: str) -> tuple[bytes, di
             except Exception:
                 content_type = str(response.headers.get("Content-Type") or "unknown")
                 excerpt = body[:240].replace("\\n", " ").strip()
+                challenge = response.headers.get("cf-mitigated")
+                ray_id = response.headers.get("cf-ray")
+                diagnostics = []
+                if challenge:
+                    diagnostics.append(f"cf-mitigated={challenge}")
+                if ray_id:
+                    diagnostics.append(f"cf-ray={ray_id}")
+                suffix = f" [{', '.join(diagnostics)}]" if diagnostics else ""
                 raise SigningError(
                     f"Shortcuty returned HTTP {response.status} with non-JSON "
-                    f"content ({content_type}): {excerpt or 'empty response'}"
+                    f"content ({content_type}){suffix}: {excerpt or 'empty response'}"
                 )
 
             if response.ok and result.get("success") is True:
