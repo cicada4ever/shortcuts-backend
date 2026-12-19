@@ -21,12 +21,6 @@ def _validate_parameters(action: dict[str, Any], index: int) -> None:
         raise WorkflowError(
             f"Action {index + 1}: '{identifier}' is not in the action catalog."
         )
-    if not spec.get("schema_verified", False):
-        raise WorkflowError(
-            f"Action {index + 1} ({spec.get('name', identifier)}): the identifier is known, "
-            "but its parameter schema is not verified. Export a one-action sample from "
-            "Apple Shortcuts before compiling it."
-        )
     if identifier in _CONTROL_FLOW:
         raise WorkflowError(
             f"Action {index + 1}: '{identifier}' needs structured control-flow "
@@ -35,6 +29,10 @@ def _validate_parameters(action: dict[str, Any], index: int) -> None:
     params = action.get("parameters", {})
     if not isinstance(params, dict):
         raise WorkflowError(f"Action {index + 1}: parameters must be an object.")
+    if not spec.get("schema_verified", False):
+        # Best effort: the identifier is known but its parameters are not verified,
+        # so they are passed through unchecked (reported as warnings by the service).
+        return
     for key, rule in spec.get("parameters", {}).items():
         if rule.get("required") and key not in params:
             raise WorkflowError(f"Action {index + 1} ({spec['name']}): missing '{key}'.")
@@ -47,6 +45,14 @@ def _validate_parameters(action: dict[str, Any], index: int) -> None:
         raise WorkflowError(
             f"Action {index + 1} ({spec['name']}): unrecognized parameters: {sorted(unknown)}"
         )
+
+def unverified_warnings(actions: list[dict]) -> list[str]:
+    out = []
+    for i, a in enumerate(actions):
+        spec = inspect_action(a.get("identifier", "") if isinstance(a, dict) else "")
+        if spec and not spec.get("schema_verified", False):
+            out.append(f"Action {i + 1} ({spec.get('name')}): parameters are unverified and were passed through as given.")
+    return out
 
 def compile_workflow(name: str, actions: list[dict], minimum_os: str = "17.0") -> dict:
     if not isinstance(name, str) or not name.strip():

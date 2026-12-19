@@ -3,7 +3,7 @@ import base64
 import os
 import secrets
 from pathlib import Path
-from .compiler import compile_workflow, serialize_workflow
+from .compiler import compile_workflow, serialize_workflow, unverified_warnings
 from .runtime import get_worker_env, get_kv_namespace
 
 OUTPUT_DIR = Path(os.getenv("SHORTCUT_OUTPUT_DIR", "generated")).resolve()
@@ -43,8 +43,12 @@ async def create_shortcut(name: str, actions: list[dict], minimum_os: str = "17.
         "format": "unsigned binary plist workflow (.shortcut)",
         "signing": "not_performed; user signs locally on iPhone",
         "privacy": "workflow bytes are not sent to a third-party signing service",
-        "catalog_note": "Only actions in the local evidence-gated catalog are accepted."
+        "catalog_note": "Only actions in the local catalog are accepted."
     }
+    warnings = unverified_warnings(actions)
+    if warnings:
+        result["warnings"] = warnings
+        result["warning_note"] = "Unverified actions may import with missing settings or show as unknown in Shortcuts; tell the user to check them after importing."
     if public_base_url:
         result["download_url"] = f"{public_base_url}/downloads/{filename}"
     else:
