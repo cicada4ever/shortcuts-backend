@@ -5,7 +5,7 @@ import base64
 import hashlib
 import json
 
-from js import AbortSignal, Blob, FormData, Uint8Array, fetch
+from js import AbortSignal, Array, Blob, FormData, Uint8Array, fetch
 
 SIGNER_URL = "https://sign.shortcuty.app/api/v1/sign?response=json"
 SIGNING_TIMEOUT_MS = 90_000
@@ -31,7 +31,12 @@ async def sign_workflow(unsigned_bytes: bytes, filename: str) -> tuple[bytes, di
         for index, value in enumerate(unsigned_bytes):
             payload[index] = value
 
-        file_blob = Blob.new([payload], {"type": "application/octet-stream"})
+        # Pyodide must receive a real JavaScript Array for Blob's parts argument.
+        # A Python list is exposed as a Python proxy, which makes Blob throw
+        # "constructor parameter 1 is not of type 'Array'".
+        blob_parts = Array.new()
+        blob_parts.push(payload)
+        file_blob = Blob.new(blob_parts, {"type": "application/octet-stream"})
         form = FormData.new()
         form.append("file", file_blob, filename)
 
