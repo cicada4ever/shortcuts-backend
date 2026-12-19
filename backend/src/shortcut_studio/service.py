@@ -3,7 +3,7 @@ import base64
 import os
 import secrets
 from pathlib import Path
-from .compiler import compile_workflow, serialize_workflow, unverified_warnings
+from .compiler import compile_workflow_with_warnings, serialize_workflow
 from .runtime import get_worker_env, get_kv_namespace
 
 OUTPUT_DIR = Path(os.getenv("SHORTCUT_OUTPUT_DIR", "generated")).resolve()
@@ -19,7 +19,7 @@ def _setting(name: str, default: str = "") -> str:
 
 async def create_shortcut(name: str, actions: list[dict], minimum_os: str = "17.0") -> dict:
     """Create an unsigned .shortcut payload; signing is always performed locally by the user."""
-    workflow = compile_workflow(name, actions, minimum_os)
+    workflow, warnings = compile_workflow_with_warnings(name, actions, minimum_os)
     unsigned = serialize_workflow(workflow)
     token = secrets.token_urlsafe(18)
     filename = f"{token}.shortcut"
@@ -38,17 +38,16 @@ async def create_shortcut(name: str, actions: list[dict], minimum_os: str = "17.
     result = {
         "status": "unsigned_file_created",
         "name": name,
-        "action_count": len(actions),
+        "action_count": len(workflow["WFWorkflowActions"]),
         "filename": filename,
         "format": "unsigned binary plist workflow (.shortcut)",
         "signing": "not_performed; user signs locally on iPhone",
         "privacy": "workflow bytes are not sent to a third-party signing service",
         "catalog_note": "Only actions in the local catalog are accepted."
     }
-    warnings = unverified_warnings(actions)
     if warnings:
         result["warnings"] = warnings
-        result["warning_note"] = "Unverified actions may import with missing settings or show as unknown in Shortcuts; tell the user to check them after importing."
+        result["warning_note"] = "Mention these warnings to the user and ask them to check those actions after importing."
     if public_base_url:
         result["download_url"] = f"{public_base_url}/downloads/{filename}"
     else:

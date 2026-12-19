@@ -24,9 +24,10 @@ def search_actions(query: str = "", platform: str = "iOS", category: str = "", l
             continue
         haystack = " ".join([
             item.get("name", ""), item.get("identifier", ""),
-            item.get("description", ""), item.get("category", "")
+            item.get("description", ""), item.get("category", ""),
+            " ".join(p.get("label", "") for p in item.get("parameters", {}).values()),
         ]).casefold()
-        if not q or q in haystack:
+        if not q or all(word in haystack for word in q.split()):
             found.append(item)
     safe_limit = max(1, min(int(limit), 50))
     safe_offset = max(0, int(offset))

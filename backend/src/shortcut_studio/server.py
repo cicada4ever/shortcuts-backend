@@ -10,7 +10,7 @@ DEFAULT_PROTOCOL = "2025-03-26"
 TOOLS = [
     {
         "name": "search_shortcuts_actions",
-        "description": "Search the Apple Shortcuts identifier catalog. Results include schema confidence and platform availability.",
+        "description": "Search Apple Shortcuts built-in actions by name, identifier or parameter label (all words must match). Returns identifiers, parameter keys, enum value hints and platforms.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -35,7 +35,21 @@ TOOLS = [
     },
     {
         "name": "generate_apple_shortcut",
-        "description": "Compile an unsigned .shortcut workflow for the user to sign locally on iPhone. No remote signing is performed.",
+        "description": (
+            "Build an unsigned .shortcut file (the user signs it on their iPhone). actions_json is a JSON array. "
+            "Plain action: {\"identifier\": \"is.workflow.actions.getbatterylevel\", \"id\": \"bat\", "
+            "\"parameters\": {\"Subject\": \"Battery Level\"}} - look up identifiers and parameter keys with "
+            "search_shortcuts_actions / inspect_shortcuts_action first. \"id\" is an optional alias so later actions can use "
+            "its output. In text values write {{bat}} for an action output, {{var:Name}} for a named variable, "
+            "{{special:Clipboard}} (also ExtensionInput, CurrentDate, Ask, DeviceDetails, CurrentApp). A whole value can also be "
+            "{\"ref\": \"bat\"}, {\"var\": \"Name\"} or {\"special\": \"Clipboard\"}. Blocks: "
+            "{\"type\": \"if\", \"input\": {\"ref\": \"bat\"}, \"condition\": \"<\"|\">\"|\"is\"|\"is not\"|\"contains\"|"
+            "\"does not contain\"|\"begins with\"|\"ends with\"|\"has value\"|\"no value\", \"value\": \"20\", "
+            "\"then\": [...], \"else\": [...]}; {\"type\": \"repeat\", \"count\": 3, \"body\": [...]}; "
+            "{\"type\": \"for_each\", \"input\": {\"ref\": \"list\"}, \"body\": [...]} (use {{var:Repeat Item}} inside); "
+            "{\"type\": \"menu\", \"prompt\": \"Pick\", \"options\": {\"A\": [...], \"B\": [...]}}. "
+            "Returns a download link and any warnings to pass on to the user."
+        ),
         "inputSchema": {
             "type": "object",
             "properties": {
