@@ -4,7 +4,7 @@ from .registry import search_actions as find_actions, inspect_action as get_acti
 from .compiler import WorkflowError
 from .service import create_shortcut
 
-SERVER_INFO = {"name": "Shortcuts", "version": "0.3.1"}
+SERVER_INFO = {"name": "Shortcuts", "version": "0.4.0"}
 DEFAULT_PROTOCOL = "2025-03-26"
 
 TOOLS = [
@@ -36,7 +36,7 @@ TOOLS = [
     {
         "name": "generate_apple_shortcut",
         "description": (
-            "Build an unsigned .shortcut file (the user signs it on their iPhone). actions_json is a JSON array. "
+            "Generate a ready-to-import, AEA1-signed .shortcut file. The cloud backend compiles the workflow, sends the unsigned workflow to the configured signing provider, validates the signed result, and stores it for download. The signing provider receives the shortcut contents; warn users not to include passwords, API keys, private tokens, or sensitive personal data. actions_json is a JSON array. "
             "Plain action: {\"identifier\": \"is.workflow.actions.getbatterylevel\", \"id\": \"bat\", "
             "\"parameters\": {\"Subject\": \"Battery Level\"}} - look up identifiers and parameter keys with "
             "search_shortcuts_actions / inspect_shortcuts_action first. \"id\" is an optional alias so later actions can use "
@@ -48,7 +48,7 @@ TOOLS = [
             "\"then\": [...], \"else\": [...]}; {\"type\": \"repeat\", \"count\": 3, \"body\": [...]}; "
             "{\"type\": \"for_each\", \"input\": {\"ref\": \"list\"}, \"body\": [...]} (use {{var:Repeat Item}} inside); "
             "{\"type\": \"menu\", \"prompt\": \"Pick\", \"options\": {\"A\": [...], \"B\": [...]}}. "
-            "Returns a download link and any warnings to pass on to the user."
+            "Returns a signed .shortcut download link and any compiler warnings to pass on to the user. Do not describe the result as unsigned."
         ),
         "inputSchema": {
             "type": "object",
