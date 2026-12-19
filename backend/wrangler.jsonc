@@ -5,7 +5,8 @@
   "compatibility_date": "2026-12-17",
   "compatibility_flags": ["python_workers"],
   "vars": {
-    "SHORTCUTS_STORAGE": "kv"
+    "SHORTCUTS_STORAGE": "kv",
+    "PUBLIC_BASE_URL": "https://shortcuts-backend.ciela.workers.dev"
   },
   "kv_namespaces": [
     {
