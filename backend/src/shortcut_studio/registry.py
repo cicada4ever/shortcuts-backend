@@ -5,7 +5,11 @@ from pathlib import Path
 DATA_PATH = Path(__file__).resolve().parent / "data" / "actions.json"
 
 def load_registry() -> dict:
-    return json.loads(DATA_PATH.read_text(encoding="utf-8"))
+    try:
+        from .actions_data import DATA
+        return DATA
+    except ImportError:
+        return json.loads(DATA_PATH.read_text(encoding="utf-8"))
 
 def search_actions(query: str = "", platform: str = "iOS", category: str = "", limit: int = 25, offset: int = 0) -> dict:
     q = query.casefold().strip()
