@@ -3,7 +3,7 @@ import base64
 import os
 import secrets
 from pathlib import Path
-from .compiler import compile_workflow_with_warnings, serialize_workflow
+from .compiler import WorkflowError, compile_workflow_with_warnings, serialize_workflow
 from .runtime import get_worker_env, get_kv_namespace
 from .signing import sign_workflow, SigningError
 
