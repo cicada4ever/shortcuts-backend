@@ -65,18 +65,25 @@ TOOLS = [
 
 async def call_tool(name: str, args: dict) -> str:
     if name == "search_shortcuts_actions":
-        return json.dumps(find_actions(
-            args.get("query", ""), args.get("platform", "iOS"), args.get("category", ""),
-            int(args.get("limit", 25)), int(args.get("offset", 0))), ensure_ascii=False, indent=2)
+        res = find_actions(
+            args.get("query") or "", args.get("platform") or "iOS", args.get("category") or "",
+            int(args.get("limit") or 25), int(args.get("offset") or 0))
+        res["results"] = [
+            {"name": a["name"], "identifier": a["identifier"], "category": a.get("category"),
+             "platforms": a.get("platforms"), "parameter_keys": list(a.get("parameters", {}))}
+            for a in res["results"]]
+        res["note"] = "Call inspect_shortcuts_action for parameter labels, types and allowed values."
+        return json.dumps(res, ensure_ascii=False)
     if name == "inspect_shortcuts_action":
-        return json.dumps(get_action(args.get("identifier", "")) or {
+        return json.dumps(get_action(args.get("identifier") or "") or {
             "error": "Action identifier is not in the local catalog."}, ensure_ascii=False, indent=2)
     if name == "generate_apple_shortcut":
         try:
-            actions = json.loads(args["actions_json"])
+            raw = args["actions_json"]
+            actions = json.loads(raw) if isinstance(raw, str) else raw
             if not isinstance(actions, list):
                 raise WorkflowError("actions_json must decode to a JSON array.")
-            result = await create_shortcut(args["name"], actions, args.get("minimum_os", "17.0"))
+            result = await create_shortcut(args["name"], actions, args.get("minimum_os") or "17.0")
             return json.dumps(result, ensure_ascii=False, indent=2)
         except (ValueError, KeyError, json.JSONDecodeError) as exc:
             return json.dumps({"status": "error", "message": str(exc)}, ensure_ascii=False, indent=2)

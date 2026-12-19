@@ -27,7 +27,13 @@ async def create_shortcut(name: str, actions: list[dict], minimum_os: str = "17.
     kv = get_kv_namespace()
     if kv is not None:
         # Store base64 text to keep the KV value portable across Python/JS FFI.
-        await kv.put(filename, base64.b64encode(unsigned).decode("ascii"))
+        encoded = base64.b64encode(unsigned).decode("ascii")
+        try:  # keep files for 7 days; fall back to no expiry if the option is rejected
+            from js import Object
+            from pyodide.ffi import to_js
+            await kv.put(filename, encoded, to_js({"expirationTtl": 604800}, dict_converter=Object.fromEntries))
+        except Exception:
+            await kv.put(filename, encoded)
     elif _setting("SHORTCUTS_STORAGE", "filesystem") == "kv":
         raise RuntimeError("Cloudflare KV binding SHORTCUTS_FILES is missing.")
     else:
